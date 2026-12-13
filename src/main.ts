@@ -61,7 +61,7 @@ const syncStellarium = () => {
 adapter = new StellariumAdapter(
   el<HTMLCanvasElement>('stellarium-canvas'),
   (selection: StellariumSelection | null) => {
-    if (!selection) { selectedAltitude = null; return; }
+    if (!selection) { selectedAltitude = null; chosen = { name: '천체를 선택하세요', spectral: '—', color: '#dce8ff', magnitude: 0, ra: '—', dec: '—' }; renderObject(); return; }
     selectedAltitude = selection.altitude;
     chosen = { name: selection.name, spectral: selection.type, color: '#dce8ff', magnitude: selection.magnitude ?? 0, ra: selection.ra, dec: selection.dec };
     renderObject();
