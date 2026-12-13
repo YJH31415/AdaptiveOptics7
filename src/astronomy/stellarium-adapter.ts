@@ -25,7 +25,8 @@ type SweEngine = {
     dsos: { addDataSource: (args: {url: string}) => void };
     planets: { addDataSource: (args: {url: string; key: string}) => void };
     milkyway: { addDataSource: (args: {url: string}) => void };
-    landscapes: { addDataSource: (args: {url: string; key: string}) => void };
+    landscapes: { addDataSource: (args: {url: string; key: string}) => void; visible: boolean };
+    atmosphere: { visible: boolean };
     comets: { addDataSource: (args: {url: string; key: string}) => void };
     minor_planets: { addDataSource: (args: {url: string; key: string}) => void };
   };
@@ -85,6 +86,9 @@ export class StellariumAdapter {
         onReady: engine => {
           this.engine = engine;
           this.configureDataSources(engine);
+          // The Web Engine keeps these visual layers hidden until explicitly enabled.
+          engine.core.landscapes.visible = true;
+          engine.core.atmosphere.visible = true;
           engine.core.time_speed = 0;
           engine.setFont?.('regular', 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxK.woff2', 1.38);
           engine.change(() => this.readSelection());
