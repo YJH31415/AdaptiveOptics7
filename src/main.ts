@@ -22,6 +22,7 @@ root.innerHTML = [
 '<section class="panel"><div class="heading"><div><small>06 / SIMULATION</small><h2>시뮬레이션 제어</h2></div></div><div class="controls"><label>난류 강도 <output id="strength-value">중간 · r₀ = 0.10 m</output><input id="strength" type="range" min="1" max="3" value="2"></label><label>보정 효율 <output id="correction-value">75%</output><input id="correction" type="range" min="0" max="95" value="75"></label><label class="check"><input id="ao" type="checkbox" checked> 적응 광학 보정 활성화</label><div><button id="run" class="primary">실행</button><button id="pause" class="secondary">일시정지</button><button id="reset" class="secondary">초기화</button></div></div><p class="notice">과학적 범위: 현재는 광학 처리 흐름을 확인하는 초기 근사 데모입니다. 검증된 Kolmogorov 위상 화면, 센서 영향 행렬, 폐루프 제어, 파장별 행성 영상은 후속 단계입니다.</p></section>',
 '</main><footer>AdaptiveOptics7 · Educational scientific visualization · GitHub Pages</footer>'
 ].join('');
+root.dataset.appStarted = 'true';
 const el = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
   if (!node) throw new Error('필수 요소 누락: ' + id);
@@ -105,4 +106,18 @@ function createSurface(containerId: string, mirror: boolean) {
   new ResizeObserver(resize).observe(container);
   const animate = () => { requestAnimationFrame(animate); if (running) mesh.rotation.y += .001; renderer.render(scene, camera); }; animate();
 }
-renderObject(); renderMatrices(); createSurface('wavefront', false); createSurface('mirror', true);
+renderObject(); renderMatrices();
+try {
+  createSurface('wavefront', false);
+  createSurface('mirror', true);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  for (const id of ['wavefront', 'mirror']) {
+    const panel = el<HTMLDivElement>(id);
+    panel.replaceChildren();
+    const notice = document.createElement('p');
+    notice.style.cssText = 'padding:18px;color:#ffcf91;font-size:12px;line-height:1.6';
+    notice.textContent = '이 브라우저에서 3D WebGL 화면을 초기화하지 못했습니다. 나머지 시뮬레이션은 계속 사용할 수 있습니다. 오류: ' + message;
+    panel.appendChild(notice);
+  }
+}
