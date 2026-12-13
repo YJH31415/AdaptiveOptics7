@@ -132,12 +132,14 @@ GitHub Actions는 Node.js 설치 → 의존성 설치 → npm audit --audit-leve
 - 공식 엔진 저장소: https://github.com/Stellarium/stellarium-web-engine
 - 공식 저장소는 웹 임베드용 JavaScript/WebGL 엔진을 제공하지만, 저장소의 일반적인 사용 절차는 Emscripten으로 `stellarium-web-engine.js`와 `stellarium-web-engine.wasm`을 직접 빌드하는 방식이다.
 - 공식 저장소에 npm 의존성으로 바로 설치할 수 있는 안정 배포 패키지 또는 공식 범용 CDN 엔드포인트가 확인되지 않았다. 임의의 제3자 prebuilt 바이너리를 운영 배포에 사용하지 않는다.
+- 구현에서 공식 엔진 커밋 `e7ed3c82f3deefc22fc9ad830c0b03f18cfb7c10`을 고정하고 Emscripten 3.1.64/SCons로 빌드하도록 GitHub Actions를 구성했다.
 - GitHub Actions에서 공식 저장소의 검토된 커밋을 checkout하고 Emscripten/SCons로 엔진을 빌드한 뒤, 생성된 JS/WASM을 사이트의 정적 배포 산출물에 포함하는 방식을 우선 검토한다.
 - 엔진 소스와 빌드 산출물은 AGPL-3.0 및 저작권 고지를 보존한다. 통합·배포 전 라이선스 의무를 확인한다.
 - 엔진의 skydata는 엔진 바이너리와 별도다. 공식 프런트엔드가 사용하는 skydata 경로/데이터 라이선스와 CORS 정책을 검토하고 필요한 데이터 소스를 명시적으로 등록한다.
 
 ### 11.2 어댑터 경계
-- `src/astronomy/stellarium-adapter.ts`에서 엔진 로딩, 초기화, 데이터 소스 등록, 이벤트 구독, 종료 처리를 캡슐화한다.
+- `src/astronomy/stellarium-adapter.ts`에서 엔진 로딩, 초기화, 공식 skydata 소스 등록, 선택 감시, 종료 처리를 캡슐화한다.
+- 현재 구현은 `StelWebEngine({wasmFile, canvas, onReady})` 초기화, MJD 변환, 위도·경도·고도, yaw/pitch/FOV 갱신, 선택 객체 좌표 변환을 포함한다.
 - 애플리케이션의 나머지 코드가 전역 `StelWebEngine`이나 엔진 내부 객체에 직접 접근하지 않도록 한다.
 - 엔진 로딩 실패, WASM fetch 실패, WebGL 미지원, skydata 네트워크 실패를 구분해 화면에 표시한다. 실패 시 기존 관측 정보와 광학 데모는 계속 동작해야 한다.
 - 엔진의 비공개 내부 DOM이나 타 웹사이트 iframe을 조작하지 않는다.
@@ -162,5 +164,18 @@ GitHub Actions는 Node.js 설치 → 의존성 설치 → npm audit --audit-leve
 ### 11.5 현재 구현과 구분
 - 현재 저장소의 별 5개 선택 목록, CSS 별 배경, Canvas 영상, 센서/제어 행렬, 3D 표면은 데모 구현이다.
 - 이들은 Stellarium 연동만으로 물리적으로 정확해지지 않는다. 실제 천체 영상과 광학 PSF·AO 계산 연결은 별도 단계로 검증한다.
-- 공식 엔진 빌드 파이프라인과 어댑터가 완성되고 실제 브라우저 테스트를 통과하기 전에는 Stellarium 연결 완료로 표시하지 않는다.
+- 엔진 빌드 파이프라인과 어댑터 코드는 저장소에 반영했다. 다만 GitHub Actions 빌드 성공, Pages 배포, 실제 브라우저의 WASM 및 skydata 로딩은 아직 검증 전이다. 이를 확인하기 전에는 통합 완료로 판정하지 않는다.
 
+
+
+## 12. Stellarium 통합 구현 현황 (2026-12-13)
+- 구현 파일: `src/astronomy/stellarium-adapter.ts`.
+- 화면: 기존 가상 별 배경 대신 Stellarium 엔진용 canvas를 배치했다.
+- 빌드: GitHub Actions가 공식 엔진 소스의 고정 커밋을 Emscripten/SCons로 빌드하고 JS/WASM 및 AGPL 고지를 Pages 산출물에 포함하도록 변경했다.
+- 데이터: 공식 Stellarium Web 프런트엔드가 사용하는 `https://stellarium-web.org/skydata/` 경로를 데이터 소스로 등록한다. 브라우저의 네트워크/CORS 허용 및 데이터 경로의 지속 가능성은 실제 배포에서 검증해야 한다.
+- 시간: 브라우저 현지 시각으로 입력된 `datetime-local` 값을 Date로 해석한 후 MJD로 변환해 `core.observer.utc`에 설정한다. 엔진 시간 진행은 0으로 설정해 지정 시각을 유지한다.
+- 위치: 위도·경도는 도에서 라디안으로 변환하고 고도는 미터 단위로 전달한다.
+- 시야: 방위각·고도각은 라디안, FOV는 배율에서 계산한 각도로 전달한다.
+- 선택: 엔진의 `core.selection`을 감시하고 ICRF 좌표를 OBSERVED 프레임으로 변환해 방위각·고도를 산출한다. 고도 0° 미만이면 엔진 선택을 해제하고 관측 불가 안내를 유지한다.
+- 제한: 광학 영상 패널은 아직 선택 천체의 실제 원시 영상/분광 색/등급을 기반으로 PSF를 생성하지 않는다. 기존 Canvas 영상은 계속 설명용 근사 데모다.
+- 완료 판정: CI에서 엔진 빌드와 TypeScript/production build가 통과하고, Pages URL에서 실제 별·행성 렌더링, 위치·시간 동기화, 천체 선택 및 지평선 차단을 직접 확인한 뒤에만 완료로 승격한다.
