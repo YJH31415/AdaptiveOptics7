@@ -140,7 +140,7 @@ export class StellariumAdapter {
     if (!engine) return;
     const object = engine.core.selection;
     if (!object) {
-      if (this.lastSelection) { this.lastSelection = ''; this.onSelection(null); }
+      if (this.lastSelection && this.lastSelection !== '__below_horizon__') { this.lastSelection = ''; this.onSelection(null); }
       return;
     }
     try {
@@ -155,10 +155,16 @@ export class StellariumAdapter {
       const magnitude = typeof mag === 'number' && Number.isFinite(mag) ? mag : null;
       const key = [name,azimuth.toFixed(2),altitude.toFixed(2)].join('|');
       if (key === this.lastSelection) return;
-      this.lastSelection = key;
       const cirs = engine.convertFrame(engine.core.observer, 'ICRF', 'CIRS', radec as number[]);
       const angles = engine.c2s(cirs);
       this.onSelection({name,type:object.model || '천체',magnitude,ra:formatRa(angles[0]),dec:formatDec(angles[1]),azimuth,altitude});
+      if (altitude < 0) {
+        // Reject below-horizon targets while retaining their coordinates for the warning panel.
+        this.lastSelection = '__below_horizon__';
+        engine.core.selection = null;
+        return;
+      }
+      this.lastSelection = key;
     } catch { /* Ignore transient incomplete engine objects while catalogs load. */ }
   }
 
