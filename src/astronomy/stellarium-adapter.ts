@@ -37,7 +37,7 @@ type SweEngine = {
   setFont?: (weight: string, url: string, size: number) => void;
   pointAndLock?: (object: SweObject) => void;
 };
-declare global { interface Window { StelWebEngine?: (options: {wasmFile:string;canvas:HTMLCanvasElement;onReady:(engine:SweEngine)=>void;onError?:(error:unknown)=>void})=>void } }
+declare global { interface Window { StelWebEngine?: (options: {wasmFile:string;canvas:HTMLCanvasElement;onReady:(engine:SweEngine)=>void;onError?:(error:unknown)=>void})=>void | Promise<unknown> } }
 
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
@@ -79,7 +79,7 @@ export class StellariumAdapter {
         });
       }
       if (!window.StelWebEngine) throw new Error('Stellarium 엔진 전역 객체가 생성되지 않았습니다.');
-      window.StelWebEngine({
+      const engineLoad = window.StelWebEngine({
         wasmFile: new URL(base + 'stellarium/stellarium-web-engine.wasm', document.baseURI).href,
         canvas: this.canvas,
         onReady: engine => {
@@ -95,6 +95,9 @@ export class StellariumAdapter {
         },
         onError: error => this.onStatus('Stellarium 초기화 오류: ' + String(error), false)
       });
+      if (engineLoad && typeof (engineLoad as Promise<unknown>).catch === 'function') {
+        (engineLoad as Promise<unknown>).catch(error => this.onStatus('Stellarium WASM 로딩 실패: ' + String(error), false));
+      }
     } catch (error) {
       this.onStatus(error instanceof Error ? error.message : String(error), false);
     }
