@@ -16,8 +16,8 @@ PC 브라우저용 교육 시뮬레이터. 대기 난류에 의한 별빛 PSF �
 **과학적 주의:** 현재 이미지는 검증된 광학 시뮬레이션이 아니라 UI와 처리 흐름을 확인하기 위한 근사 데모입니다. 행렬 또한 실제 센서 측정·보정 결과가 아닙니다.
 
 ## 기술 스택
-- TypeScript 5.7
-- Vite 6
+- TypeScript 5.9
+- Vite 7.3.8
 - Three.js 0.170
 - GitHub Actions + GitHub Pages
 
