@@ -62,7 +62,7 @@ export class StellariumAdapter {
   private onSelection: (selection: StellariumSelection | null) => void;
   private onStatus: (message: string, ready: boolean) => void;
 
-  constructor(canvas: HTMLCanvasElement, onSelection: (selection: StellariumSelection | null) => void, onStatus: (message: string, ready: boolean) => void) {
+  constructor(private canvas: HTMLCanvasElement, onSelection: (selection: StellariumSelection | null) => void, onStatus: (message: string, ready: boolean) => void) {
     this.onSelection = onSelection; this.onStatus = onStatus;
   }
 
@@ -86,7 +86,6 @@ export class StellariumAdapter {
           this.engine = engine;
           this.configureDataSources(engine);
           engine.core.time_speed = 0;
-          this.syncObserver();
           engine.setFont?.('regular', 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxK.woff2', 1.38);
           engine.change(() => this.readSelection());
           this.readSelection();
