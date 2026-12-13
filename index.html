@@ -1,2 +1,35 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111f"><meta name="description" content="대기 난류와 적응 광학의 원리를 시각화하는 PC용 교육 시뮬레이터"><title>적응 광학 시뮬레이션</title></head><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="대기 난류와 적응 광학의 원리를 시각화하는 PC용 교육 시뮬레이터">
+  <title>적응 광학 시뮬레이션</title>
+  <style>
+    html,body{margin:0;min-height:100%;background:#07111f;color:#e8f0fb;font-family:system-ui,"Noto Sans KR",sans-serif}
+    #app{min-height:100vh}
+    .boot-message{max-width:760px;margin:12vh auto;padding:28px;background:#112237;border:1px solid #34506d;border-radius:14px;line-height:1.7}
+    .boot-message h1{font-size:22px}.boot-message p{color:#b8c9dc}.boot-message code{color:#9bd0ff}
+  </style>
+  <script>
+    window.addEventListener('error', function(event) {
+      var app=document.getElementById('app');
+      if(!app || app.dataset.appStarted==='true') return;
+      app.innerHTML='<section class="boot-message"><h1>시뮬레이터를 시작하지 못했습니다.</h1><p>브라우저에서 실행 오류가 발생했습니다. 아래 오류 정보를 확인해 주세요.</p><pre></pre><p>페이지를 새로고침하거나 다른 최신 브라우저에서 다시 시도해 주세요.</p></section>';
+      app.querySelector('pre').textContent=event.message||'스크립트 또는 리소스 로드 오류';
+    });
+    window.addEventListener('unhandledrejection', function(event) {
+      var app=document.getElementById('app');
+      if(!app || app.dataset.appStarted==='true') return;
+      app.innerHTML='<section class="boot-message"><h1>시뮬레이터 초기화 오류</h1><p>초기화 중 처리되지 않은 오류가 발생했습니다.</p><pre></pre></section>';
+      app.querySelector('pre').textContent=String(event.reason||'알 수 없는 오류');
+    });
+  </script>
+</head>
+<body>
+  <div id="app"><section class="boot-message"><h1>적응 광학 시뮬레이션</h1><p>시뮬레이터를 불러오는 중입니다. 화면이 계속 바뀌지 않으면 브라우저의 JavaScript 실행 또는 네트워크 연결을 확인해 주세요.</p></section></div>
+  <noscript><section class="boot-message"><h1>JavaScript가 필요합니다.</h1><p>이 시뮬레이터를 실행하려면 브라우저에서 JavaScript를 활성화해 주세요.</p></section></noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
