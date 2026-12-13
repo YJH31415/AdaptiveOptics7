@@ -2,6 +2,9 @@
 
 PC 브라우저용 교육 시뮬레이터. 대기 난류에 의한 별빛 PSF 변화와 적응 광학 보정 개념을 시각화합니다.
 
+## 상세 개발 설계
+세부 디렉터리 구조, 시간 동기화, 광학 모델, 적응 광학 제어, 오류 방지, 검증 기준은 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md)를 참고하세요.
+
 ## 현재 구현 상태
 - Vite + TypeScript 기반 정적 웹 앱
 - PC 중심 단일 페이지 UI
