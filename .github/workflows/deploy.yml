@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout project
         uses: actions/checkout@v4
 
       - name: Configure GitHub Pages
@@ -31,7 +31,34 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install dependencies
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: 'emsdk-cache'
+
+      - name: Install Stellarium build tools
+        run: |
+          python -m pip install --user scons==4.8.1 pillow
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build official Stellarium Web Engine
+        env:
+          STELLARIUM_ENGINE_COMMIT: e7ed3c82f3deefc22fc9ad830c0b03f18cfb7c10
+        run: |
+          git clone https://github.com/Stellarium/stellarium-web-engine.git /tmp/stellarium-web-engine
+          git -C /tmp/stellarium-web-engine checkout "$STELLARIUM_ENGINE_COMMIT"
+          source "$EMSDK/emsdk_env.sh"
+          cd /tmp/stellarium-web-engine
+          make js
+          mkdir -p "$GITHUB_WORKSPACE/public/stellarium"
+          cp build/stellarium-web-engine.js build/stellarium-web-engine.wasm "$GITHUB_WORKSPACE/public/stellarium/"
+          cp LICENSE-AGPL-3.0.txt "$GITHUB_WORKSPACE/public/stellarium/"
+          printf 'Source: https://github.com/Stellarium/stellarium-web-engine\nCommit: %s\nLicense: GNU AGPL-3.0\n' "$STELLARIUM_ENGINE_COMMIT" > "$GITHUB_WORKSPACE/public/stellarium/NOTICE.txt"
+          test -s "$GITHUB_WORKSPACE/public/stellarium/stellarium-web-engine.js"
+          test -s "$GITHUB_WORKSPACE/public/stellarium/stellarium-web-engine.wasm"
+
+      - name: Install project dependencies
         run: npm install
 
       - name: Dependency security audit
@@ -48,6 +75,9 @@ jobs:
           test -f dist/index.html
           grep -q '/AdaptiveOptics7/assets/' dist/index.html
           ! grep -q '/src/main.ts' dist/index.html
+          test -s dist/stellarium/stellarium-web-engine.js
+          test -s dist/stellarium/stellarium-web-engine.wasm
+          test -s dist/stellarium/LICENSE-AGPL-3.0.txt
           test -n "$(find dist/assets -maxdepth 1 -type f -print -quit)"
 
       - name: Upload Pages artifact
