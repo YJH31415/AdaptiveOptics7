@@ -1,0 +1,170 @@
+export type StellariumSelection = {
+  name: string;
+  type: string;
+  magnitude: number | null;
+  ra: string;
+  dec: string;
+  azimuth: number;
+  altitude: number;
+};
+
+type SweObject = {
+  id?: string;
+  model?: string;
+  designations?: () => string[];
+  getInfo?: (name: string) => unknown;
+};
+type SweEngine = {
+  core: {
+    observer: { utc: number; latitude: number; longitude: number; elevation: number; yaw: number; pitch: number };
+    time_speed: number;
+    fov: number;
+    selection?: SweObject | null;
+    stars: { addDataSource: (args: {url: string}) => void };
+    skycultures: { addDataSource: (args: {url: string; key: string}) => void; current_id: string };
+    dsos: { addDataSource: (args: {url: string}) => void };
+    planets: { addDataSource: (args: {url: string; key: string}) => void };
+    milkyway: { addDataSource: (args: {url: string}) => void };
+    landscapes: { addDataSource: (args: {url: string; key: string}) => void };
+    comets: { addDataSource: (args: {url: string; key: string}) => void };
+    minor_planets: { addDataSource: (args: {url: string; key: string}) => void };
+  };
+  change: (callback: (object: unknown, attribute: string) => void) => void;
+  convertFrame: (observer: unknown, from: string, to: string, vector: number[]) => number[];
+  c2s: (vector: number[]) => number[];
+  a2tf: (angle: number, resolution?: number) => {hours:number;minutes:number;seconds:number;fraction:number};
+  a2af: (angle: number, resolution?: number) => {sign:string;degrees:number;arcminutes:number;arcseconds:number;fraction:number};
+  setFont?: (weight: string, url: string, size: number) => void;
+  pointAndLock?: (object: SweObject) => void;
+};
+declare global { interface Window { StelWebEngine?: (options: {wasmFile:string;canvas:HTMLCanvasElement;onReady:(engine:SweEngine)=>void;onError?:(error:unknown)=>void})=>void } }
+
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+const base = import.meta.env.BASE_URL;
+
+function dateToMjd(date: Date): number { return date.getTime() / 86400000 + 40587; }
+function formatRa(rad: number): string {
+  const v = Math.abs(rad) * 12 / Math.PI;
+  const h = Math.floor(v), m = Math.floor((v-h)*60), s = Math.round((((v-h)*60)-m)*60);
+  return `${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+}
+function formatDec(rad: number): string {
+  const sign = rad < 0 ? '-' : '+', v = Math.abs(rad) * RAD;
+  const d = Math.floor(v), m = Math.floor((v-d)*60), s = Math.round((((v-d)*60)-m)*60);
+  return `${sign}${String(d).padStart(2,'0')}° ${String(m).padStart(2,'0')}′ ${String(s).padStart(2,'0')}″`;
+}
+
+export class StellariumAdapter {
+  private engine: SweEngine | null = null;
+  private pollId = 0;
+  private lastSelection = '';
+  private onSelection: (selection: StellariumSelection | null) => void;
+  private onStatus: (message: string, ready: boolean) => void;
+  private canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement, onSelection: (selection: StellariumSelection | null) => void, onStatus: (message: string, ready: boolean) => void) {
+    this.canvas = canvas; this.onSelection = onSelection; this.onStatus = onStatus;
+  }
+
+  async start(): Promise<void> {
+    this.onStatus('Stellarium 엔진 파일을 불러오는 중…', false);
+    try {
+      if (!window.StelWebEngine) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = base + 'stellarium/stellarium-web-engine.js';
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('Stellarium JavaScript 파일을 불러오지 못했습니다.'));
+          document.head.appendChild(script);
+        });
+      }
+      if (!window.StelWebEngine) throw new Error('Stellarium 엔진 전역 객체가 생성되지 않았습니다.');
+      window.StelWebEngine({
+        wasmFile: new URL(base + 'stellarium/stellarium-web-engine.wasm', document.baseURI).href,
+        canvas: this.canvas,
+        onReady: engine => {
+          this.engine = engine;
+          this.configureDataSources(engine);
+          engine.core.time_speed = 0;
+          this.syncObserver();
+          engine.setFont?.('regular', 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxK.woff2', 1.38);
+          engine.change(() => this.readSelection());
+          this.readSelection();
+          this.pollId = window.setInterval(() => this.readSelection(), 350);
+          this.onStatus('Stellarium 엔진 연결됨 · 하늘을 클릭해 천체를 선택하세요.', true);
+        },
+        onError: error => this.onStatus('Stellarium 초기화 오류: ' + String(error), false)
+      });
+    } catch (error) {
+      this.onStatus(error instanceof Error ? error.message : String(error), false);
+    }
+  }
+
+  private configureDataSources(engine: SweEngine): void {
+    // Official Stellarium Web sky-data endpoint used by the official web frontend.
+    const data = 'https://stellarium-web.org/skydata/';
+    const core = engine.core;
+    core.stars.addDataSource({url:data+'stars'});
+    core.skycultures.addDataSource({url:data+'skycultures/western',key:'western'});
+    core.skycultures.current_id = 'western';
+    core.dsos.addDataSource({url:data+'dso'});
+    core.milkyway.addDataSource({url:data+'surveys/milkyway'});
+    core.planets.addDataSource({url:data+'surveys/sso/moon',key:'moon'});
+    core.planets.addDataSource({url:data+'surveys/sso/sun',key:'sun'});
+    core.planets.addDataSource({url:data+'surveys/sso/moon',key:'default'});
+    core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});
+    core.minor_planets.addDataSource({url:data+'mpcorb.dat',key:'mpc_asteroids'});
+    core.comets.addDataSource({url:data+'CometEls.txt',key:'mpc_comets'});
+  }
+
+  setObserver(latitude: number, longitude: number, elevation: number, date: Date): void {
+    if (!this.engine || ![latitude,longitude,elevation,date.getTime()].every(Number.isFinite)) return;
+    const observer = this.engine.core.observer;
+    observer.latitude = latitude * DEG;
+    observer.longitude = longitude * DEG;
+    observer.elevation = elevation;
+    observer.utc = dateToMjd(date);
+    this.engine.core.time_speed = 0;
+  }
+
+  setView(azimuth: number, altitude: number, fovDegrees: number): void {
+    if (!this.engine) return;
+    this.engine.core.observer.yaw = azimuth * DEG;
+    this.engine.core.observer.pitch = altitude * DEG;
+    this.engine.core.fov = Math.max(1, Math.min(120, fovDegrees)) * DEG;
+  }
+
+  private readSelection(): void {
+    const engine = this.engine;
+    if (!engine) return;
+    const object = engine.core.selection;
+    if (!object) {
+      if (this.lastSelection) { this.lastSelection = ''; this.onSelection(null); }
+      return;
+    }
+    try {
+      const name = object.designations?.()?.[0] || object.id || '이름 없는 천체';
+      const radec = object.getInfo?.('radec');
+      if (!Array.isArray(radec) || radec.length < 3) return;
+      const observed = engine.convertFrame(engine.core.observer, 'ICRF', 'OBSERVED', radec as number[]);
+      const azAlt = engine.c2s(observed);
+      const azimuth = ((azAlt[0] * RAD) % 360 + 360) % 360;
+      const altitude = azAlt[1] * RAD;
+      const mag = object.getInfo?.('vmag');
+      const magnitude = typeof mag === 'number' && Number.isFinite(mag) ? mag : null;
+      const key = [name,azimuth.toFixed(2),altitude.toFixed(2)].join('|');
+      if (key === this.lastSelection) return;
+      this.lastSelection = key;
+      const cirs = engine.convertFrame(engine.core.observer, 'ICRF', 'CIRS', radec as number[]);
+      const angles = engine.c2s(cirs);
+      this.onSelection({name,type:object.model || '천체',magnitude,ra:formatRa(angles[0]),dec:formatDec(angles[1]),azimuth,altitude});
+    } catch { /* Ignore transient incomplete engine objects while catalogs load. */ }
+  }
+
+  destroy(): void {
+    if (this.pollId) window.clearInterval(this.pollId);
+    this.pollId = 0;
+    this.engine = null;
+  }
+}
