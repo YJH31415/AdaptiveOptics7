@@ -56,9 +56,12 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/public/stellarium"
           cp build/stellarium-web-engine.js build/stellarium-web-engine.wasm "$GITHUB_WORKSPACE/public/stellarium/"
           cp LICENSE-AGPL-3.0.txt "$GITHUB_WORKSPACE/public/stellarium/"
+          cp -a apps/test-skydata "$GITHUB_WORKSPACE/public/stellarium/skydata"
           printf 'Source: https://github.com/Stellarium/stellarium-web-engine\\nCommit: %s\\nLicense: GNU AGPL-3.0\\n' "$STELLARIUM_ENGINE_COMMIT" > "$GITHUB_WORKSPACE/public/stellarium/NOTICE.txt"
           test -s "$GITHUB_WORKSPACE/public/stellarium/stellarium-web-engine.js"
           test -s "$GITHUB_WORKSPACE/public/stellarium/stellarium-web-engine.wasm"
+          test -s "$GITHUB_WORKSPACE/public/stellarium/skydata/stars/Norder0/Dir0/Npix0.eph"
+          test -s "$GITHUB_WORKSPACE/public/stellarium/skydata/landscapes/guereins/properties"
 
       - name: Install project dependencies
         run: npm install
