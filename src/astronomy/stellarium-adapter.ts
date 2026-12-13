@@ -90,7 +90,7 @@ export class StellariumAdapter {
         onReady: engine => {
           if (this.readyTimeoutId) window.clearTimeout(this.readyTimeoutId);
           this.readyTimeoutId = 0;
-          this.engine = engine,
+          this.engine = engine;
           // Report readiness before registering optional catalogues. A single bad
           // source must not leave the UI permanently stuck in the loading state.
           this.onStatus('Stellarium 엔진 초기화됨 · 천체/풍경 데이터 연결 중…', false);
