@@ -49,14 +49,14 @@ jobs:
           git clone https://github.com/Stellarium/stellarium-web-engine.git /tmp/stellarium-web-engine
           git -C /tmp/stellarium-web-engine checkout "$STELLARIUM_ENGINE_COMMIT"
           source "$EMSDK/emsdk_env.sh"
-          export EMSCRIPTEN_TOOL_PATH="$EMSDK/upstream/emscripten/tools/scons/site_scons/site_tools"
+          export EMSCRIPTEN_TOOL_PATH="$EMSDK/upstream/emscripten/tools/scons/site_scons/site_tools/emscripten"
           test -f "$EMSCRIPTEN_TOOL_PATH/emscripten.py"
           cd /tmp/stellarium-web-engine
           make js
           mkdir -p "$GITHUB_WORKSPACE/public/stellarium"
           cp build/stellarium-web-engine.js build/stellarium-web-engine.wasm "$GITHUB_WORKSPACE/public/stellarium/"
           cp LICENSE-AGPL-3.0.txt "$GITHUB_WORKSPACE/public/stellarium/"
-          printf 'Source: https://github.com/Stellarium/stellarium-web-engine\nCommit: %s\nLicense: GNU AGPL-3.0\n' "$STELLARIUM_ENGINE_COMMIT" > "$GITHUB_WORKSPACE/public/stellarium/NOTICE.txt"
+          printf 'Source: https://github.com/Stellarium/stellarium-web-engine\\nCommit: %s\\nLicense: GNU AGPL-3.0\\n' "$STELLARIUM_ENGINE_COMMIT" > "$GITHUB_WORKSPACE/public/stellarium/NOTICE.txt"
           test -s "$GITHUB_WORKSPACE/public/stellarium/stellarium-web-engine.js"
           test -s "$GITHUB_WORKSPACE/public/stellarium/stellarium-web-engine.wasm"
 
