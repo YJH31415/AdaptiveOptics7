@@ -87,6 +87,11 @@ jobs:
           test -s dist/stellarium/stellarium-web-engine.js
           test -s dist/stellarium/stellarium-web-engine.wasm
           test -s dist/stellarium/LICENSE-AGPL-3.0.txt
+          # Verify the actual landscape HiPS metadata and image tiles survive Vite's public copy.
+          test -s dist/stellarium/skydata/landscapes/guereins/properties
+          test -s dist/stellarium/skydata/landscapes/guereins/Norder0/Allsky.webp
+          test -s dist/stellarium/skydata/landscapes/guereins/Norder0/Dir0/Npix0.webp
+          test -s dist/stellarium/skydata/stars/Norder0/Dir0/Npix0.eph
           test -n "$(find dist/assets -maxdepth 1 -type f -print -quit)"
 
       - name: Upload Pages artifact
