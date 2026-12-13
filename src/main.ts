@@ -1,5 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
+import { StellariumAdapter, type StellariumSelection } from './astronomy/stellarium-adapter';
 
 type Star = { name: string; spectral: string; color: string; magnitude: number; ra: string; dec: string };
 const stars: Star[] = [
@@ -15,7 +16,7 @@ root.innerHTML = [
 '<header class="topbar"><div><div class="eyebrow">ASTRONOMY × OPTICS</div><h1>적응 광학 시뮬레이션</h1><p>대기 난류에 의한 별빛 왜곡과 적응 광학 보정</p></div><div class="status">● PC 교육용 시뮬레이션</div></header>',
 '<main>',
 '<section class="panel"><div class="heading"><div><small>01 / OBSERVATION</small><h2>관측 환경</h2></div></div><div class="settings"><label>관측 지역<input id="location" value="서울, 대한민국"></label><label>위도<input id="latitude" type="number" value="37.5665" step="0.0001"></label><label>경도<input id="longitude" type="number" value="126.9780" step="0.0001"></label><label>날짜와 시간<input id="datetime" type="datetime-local"></label><button id="now-button" class="secondary">현재 시간</button></div><p class="notice">현재 버전은 UI와 광학 데모입니다. Stellarium 실시간 천체 선택 및 시간 동기화는 아직 연결되지 않았습니다.</p></section>',
-'<section class="panel"><div class="heading"><div><small>02 / SKY VIEW</small><h2>천체 선택</h2></div><span class="tag">데모 천체 목록</span></div><div class="sky-layout"><div class="sky"><div class="sky-glow"></div><span class="sky-label">STELLARIUM INTEGRATION AREA</span></div><div class="object"><label>대상 천체<select id="star-select"></select></label><h3 id="object-name"></h3><div id="object-meta" class="meta"></div><label>방위각 <output id="azimuth-value">180°</output><input id="azimuth" type="range" min="0" max="359" value="180"></label><label>고도각 <output id="altitude-value">45°</output><input id="altitude" type="range" min="-10" max="90" value="45"></label><label>확대 배율 <output id="zoom-value">3.0×</output><input id="zoom" type="range" min="1" max="8" value="3" step="0.5"></label><div id="visibility" class="visibility"></div></div></div></section>',
+'<section class="panel"><div class="heading"><div><small>02 / SKY VIEW</small><h2>천체 선택</h2></div><span class="tag">데모 천체 목록</span></div><div class="sky-layout"><div class="sky"><canvas id="stellarium-canvas" aria-label="Stellarium 실제 하늘 화면"></canvas><div id="engine-status" class="engine-status">Stellarium 엔진 연결을 준비하고 있습니다…</div><span class="sky-label">STELLARIUM WEB ENGINE</span></div><div class="object"><label>대상 천체<select id="star-select"></select></label><h3 id="object-name"></h3><div id="object-meta" class="meta"></div><label>방위각 <output id="azimuth-value">180°</output><input id="azimuth" type="range" min="0" max="359" value="180"></label><label>고도각 <output id="altitude-value">45°</output><input id="altitude" type="range" min="-10" max="90" value="45"></label><label>확대 배율 <output id="zoom-value">3.0×</output><input id="zoom" type="range" min="1" max="8" value="3" step="0.5"></label><div id="visibility" class="visibility"></div></div></div></section>',
 '<section class="panel"><div class="heading"><div><small>03 / IMAGE FORMATION</small><h2>광학 영상 비교</h2></div><span class="muted">동일한 표시 크기</span></div><div class="images"><article><h3>보정 전</h3><canvas id="before" width="320" height="210"></canvas><p>난류 영향 PSF 근사</p></article><article class="selected"><h3>보정 후</h3><canvas id="after" width="320" height="210"></canvas><p>잔여 오차 모델</p></article><article><h3>이상적 이미지</h3><canvas id="ideal" width="320" height="210"></canvas><p>회절 한계 기준 개념도</p></article></div><div class="metrics"><div>Strehl 전 <b id="strehl-before">—</b></div><div>Strehl 후 <b id="strehl-after">—</b></div><div>난류 <b id="strength-label">보통</b></div></div></section>',
 '<section class="panel"><div class="heading"><div><small>04 / CONTROL SYSTEM</small><h2>센서 및 제어 행렬</h2></div></div><div class="matrices"><div><h3>센서 측정값</h3><pre id="sensor-matrix"></pre></div><div><h3>제어 행렬</h3><pre id="control-matrix"></pre></div><div><h3>거울 구동값</h3><pre id="mirror-matrix"></pre></div></div><p class="notice">행렬은 현재 원리 설명용 데모 값이며 실제 Shack–Hartmann 측정·보정 결과가 아닙니다.</p></section>',
 '<section class="panel"><div class="heading"><div><small>05 / 3D OPTICS</small><h2>파면과 변형 거울</h2></div><span class="muted">마우스로 회전 · 휠로 확대</span></div><div class="three-grid"><div><h3>대기 난류 파면</h3><div id="wavefront" class="three-view"></div></div><div><h3>변형 거울 표면</h3><div id="mirror" class="three-view"></div></div></div></section>',
@@ -30,6 +31,8 @@ const el = <T extends HTMLElement>(id: string): T => {
 const select = el<HTMLSelectElement>('star-select');
 stars.forEach((s, i) => select.add(new Option(s.name, String(i))));
 let chosen = stars[0], strength = 2, correction = 75, ao = true, running = true;
+let selectedAltitude: number | null = null;
+let adapter: StellariumAdapter;
 const renderCanvas = (id: string, blur: number) => {
   const c = el<HTMLCanvasElement>(id), ctx = c.getContext('2d');
   if (!ctx) return;
@@ -56,11 +59,33 @@ const renderMatrices = () => {
   el('sensor-matrix').textContent = matrix(sensor); el('control-matrix').textContent = matrix(control);
   el('mirror-matrix').textContent = matrix(sensor.map(r => r.map(v => -v * correction / 100)));
 };
+const syncStellarium = () => {
+  if (!adapter) return;
+  const dateValue = el<HTMLInputElement>('datetime').value;
+  const observationDate = dateValue ? new Date(dateValue) : new Date();
+  adapter.setObserver(Number(el<HTMLInputElement>('latitude').value), Number(el<HTMLInputElement>('longitude').value), 0, observationDate);
+  adapter.setView(Number(el<HTMLInputElement>('azimuth').value), Number(el<HTMLInputElement>('altitude').value), 60 / Number(el<HTMLInputElement>('zoom').value));
+};
+adapter = new StellariumAdapter(
+  el<HTMLCanvasElement>('stellarium-canvas'),
+  (selection: StellariumSelection | null) => {
+    if (!selection) { selectedAltitude = null; return; }
+    selectedAltitude = selection.altitude;
+    chosen = { name: selection.name, spectral: selection.type, color: '#dce8ff', magnitude: selection.magnitude ?? 0, ra: selection.ra, dec: selection.dec };
+    renderObject();
+  },
+  (message: string, ready: boolean) => {
+    const status = el<HTMLDivElement>('engine-status');
+    status.textContent = message;
+    status.classList.toggle('ready', ready);
+    if (ready) syncStellarium();
+  }
+);
 const renderObject = () => {
   el('object-name').textContent = chosen.name;
   el('object-meta').textContent = '분광형 ' + chosen.spectral + ' · 적경 ' + chosen.ra + ' · 적위 ' + chosen.dec + ' · 등급 ' + chosen.magnitude;
-  const below = Number(el<HTMLInputElement>('altitude').value) < 0;
-  el('visibility').textContent = below ? '지평선 아래: 관측 대상으로 선택할 수 없습니다.' : '데모 천체 선택됨 · 실제 고도 계산은 천체 좌표 연동 후 적용';
+  const below = selectedAltitude !== null ? selectedAltitude < 0 : Number(el<HTMLInputElement>('altitude').value) < 0;
+  el('visibility').textContent = selectedAltitude === null ? (below ? '화면 중심 방향이 지평선 아래입니다.' : '하늘 화면에서 실제 천체를 선택하세요.') : (below ? '선택 천체가 지평선 아래에 있습니다. 관측 대상으로 사용할 수 없습니다.' : '실제 Stellarium 천체 선택됨 · 고도 ' + selectedAltitude.toFixed(2) + '°');
   el('visibility').classList.toggle('warning', below);
   renderImages();
 };
@@ -69,6 +94,7 @@ select.addEventListener('change', () => { chosen = stars[Number(select.value)] ?
   const value = el<HTMLInputElement>(id).value;
   el(id + '-value').textContent = id === 'zoom' ? Number(value).toFixed(1) + '×' : value + '°';
   if (id === 'altitude') renderObject();
+  syncStellarium();
 }));
 el<HTMLInputElement>('strength').addEventListener('input', e => { strength = Number((e.target as HTMLInputElement).value); el('strength-value').textContent = ['약함 · r₀ = 0.20 m', '중간 · r₀ = 0.10 m', '강함 · r₀ = 0.05 m'][strength - 1]; renderImages(); renderMatrices(); });
 el<HTMLInputElement>('correction').addEventListener('input', e => { correction = Number((e.target as HTMLInputElement).value); el('correction-value').textContent = correction + '%'; renderImages(); renderMatrices(); });
@@ -76,7 +102,9 @@ el<HTMLInputElement>('ao').addEventListener('change', e => { ao = (e.target as H
 el('run').addEventListener('click', () => { running = true; });
 el('pause').addEventListener('click', () => { running = false; });
 el('reset').addEventListener('click', () => { strength = 2; correction = 75; ao = true; running = true; el<HTMLInputElement>('strength').value = '2'; el<HTMLInputElement>('correction').value = '75'; el<HTMLInputElement>('ao').checked = true; renderImages(); renderMatrices(); });
-el('now-button').addEventListener('click', () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); el<HTMLInputElement>('datetime').value = d.toISOString().slice(0, 16); });
+el('now-button').addEventListener('click', () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); el<HTMLInputElement>('datetime').value = d.toISOString().slice(0, 16); syncStellarium(); });
+el<HTMLInputElement>('datetime').addEventListener('change', syncStellarium);
+['latitude','longitude'].forEach(id => el<HTMLInputElement>(id).addEventListener('change', syncStellarium));
 const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); el<HTMLInputElement>('datetime').value = now.toISOString().slice(0, 16);
 
 function createSurface(containerId: string, mirror: boolean) {
@@ -106,6 +134,7 @@ function createSurface(containerId: string, mirror: boolean) {
   const animate = () => { requestAnimationFrame(animate); if (running) mesh.rotation.y += .001; renderer.render(scene, camera); }; animate();
 }
 renderObject(); renderMatrices();
+adapter.start();
 try {
   createSurface('wavefront', false);
   createSurface('mirror', true);
