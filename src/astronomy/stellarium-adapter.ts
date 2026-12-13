@@ -107,8 +107,9 @@ export class StellariumAdapter {
   }
 
   private configureDataSources(engine: SweEngine): void {
-    // Official Stellarium Web sky-data endpoint used by the official web frontend.
-    const data = 'https://stellarium-web.org/skydata/';
+    // Serve the pinned engine's bundled test-skydata from this same GitHub Pages origin.
+    // This avoids cross-origin failures and keeps stars, DSO, Milky Way and landscape assets available.
+    const data = new URL(base + 'stellarium/skydata/', document.baseURI).href;
     const core = engine.core;
     core.stars.addDataSource({url:data+'stars'});
     core.skycultures.addDataSource({url:data+'skycultures/western',key:'western'});
