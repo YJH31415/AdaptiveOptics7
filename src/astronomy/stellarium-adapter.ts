@@ -59,6 +59,7 @@ function formatDec(rad: number): string {
 export class StellariumAdapter {
   private engine: SweEngine | null = null;
   private pollId = 0;
+  private readyTimeoutId = 0;
   private lastSelection = '';
   private onSelection: (selection: StellariumSelection | null) => void;
   private onStatus: (message: string, ready: boolean) => void;
@@ -69,6 +70,9 @@ export class StellariumAdapter {
 
   async start(): Promise<void> {
     this.onStatus('Stellarium 엔진 파일을 불러오는 중…', false);
+    this.readyTimeoutId = window.setTimeout(() => {
+      if (!this.engine) this.onStatus('Stellarium 초기화 시간 초과: WASM 실행 또는 WebGL 초기화를 완료하지 못했습니다.', false);
+    }, 20000);
     try {
       if (!window.StelWebEngine) {
         await new Promise<void>((resolve, reject) => {
@@ -84,7 +88,9 @@ export class StellariumAdapter {
         wasmFile: new URL(base + 'stellarium/stellarium-web-engine.wasm', document.baseURI).href,
         canvas: this.canvas,
         onReady: engine => {
-          this.engine = engine;
+          if (this.readyTimeoutId) window.clearTimeout(this.readyTimeoutId);
+          this.readyTimeoutId = 0;
+          this.engine = engine,
           // Report readiness before registering optional catalogues. A single bad
           // source must not leave the UI permanently stuck in the loading state.
           this.onStatus('Stellarium 엔진 초기화됨 · 천체/풍경 데이터 연결 중…', false);
@@ -200,7 +206,9 @@ export class StellariumAdapter {
 
   destroy(): void {
     if (this.pollId) window.clearInterval(this.pollId);
+    if (this.readyTimeoutId) window.clearTimeout(this.readyTimeoutId);
     this.pollId = 0;
+    this.readyTimeoutId = 0;
     this.engine = null;
   }
 }
