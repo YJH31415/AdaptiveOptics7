@@ -119,7 +119,9 @@ export class StellariumAdapter {
     core.planets.addDataSource({url:data+'surveys/sso/moon',key:'moon'});
     core.planets.addDataSource({url:data+'surveys/sso/sun',key:'sun'});
     core.planets.addDataSource({url:data+'surveys/sso/moon',key:'default'});
-    core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});\n    // Explicitly activate the selected landscape instead of relying on first-source defaults.\n    core.landscapes.current_id = 'guereins';
+    core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});
+    // Explicitly activate the selected landscape instead of relying on first-source defaults.
+    core.landscapes.current_id = 'guereins';
     core.minor_planets.addDataSource({url:data+'mpcorb.dat',key:'mpc_asteroids'});
     core.comets.addDataSource({url:data+'CometEls.txt',key:'mpc_comets'});
   }
