@@ -15,8 +15,8 @@ if (!root) throw new Error('앱 루트 요소를 찾을 수 없습니다.');
 root.innerHTML = [
 '<header class="topbar"><div><div class="eyebrow">ASTRONOMY × OPTICS</div><h1>적응 광학 시뮬레이션</h1><p>대기 난류에 의한 별빛 왜곡과 적응 광학 보정</p></div><div class="status">● PC 교육용 시뮬레이션</div></header>',
 '<main>',
-'<section class="panel"><div class="heading"><div><small>01 / OBSERVATION</small><h2>관측 환경</h2></div></div><div class="settings"><label>관측 지역<input id="location" value="서울, 대한민국"></label><label>위도<input id="latitude" type="number" value="37.5665" step="0.0001"></label><label>경도<input id="longitude" type="number" value="126.9780" step="0.0001"></label><label>날짜와 시간<input id="datetime" type="datetime-local"></label><button id="now-button" class="secondary">현재 시간</button></div><p class="notice">현재 버전은 UI와 광학 데모입니다. Stellarium 실시간 천체 선택 및 시간 동기화는 아직 연결되지 않았습니다.</p></section>',
-'<section class="panel"><div class="heading"><div><small>02 / SKY VIEW</small><h2>천체 선택</h2></div><span class="tag">데모 천체 목록</span></div><div class="sky-layout"><div class="sky"><canvas id="stellarium-canvas" aria-label="Stellarium 실제 하늘 화면"></canvas><div id="engine-status" class="engine-status">Stellarium 엔진 연결을 준비하고 있습니다…</div><span class="sky-label">STELLARIUM WEB ENGINE</span></div><div class="object"><label>대상 천체<select id="star-select"></select></label><h3 id="object-name"></h3><div id="object-meta" class="meta"></div><label>방위각 <output id="azimuth-value">180°</output><input id="azimuth" type="range" min="0" max="359" value="180"></label><label>고도각 <output id="altitude-value">45°</output><input id="altitude" type="range" min="-10" max="90" value="45"></label><label>확대 배율 <output id="zoom-value">3.0×</output><input id="zoom" type="range" min="1" max="8" value="3" step="0.5"></label><div id="visibility" class="visibility"></div></div></div></section>',
+'<section class="panel"><div class="heading"><div><small>01 / OBSERVATION</small><h2>관측 환경</h2></div></div><div class="settings"><label>관측 지역<input id="location" value="서울, 대한민국"></label><label>위도<input id="latitude" type="number" value="37.5665" step="0.0001"></label><label>경도<input id="longitude" type="number" value="126.9780" step="0.0001"></label><label>날짜와 시간<input id="datetime" type="datetime-local"></label><button id="now-button" class="secondary">현재 시간</button></div><p class="notice">관측 위치와 시각은 아래 Stellarium 하늘 화면에 동기화됩니다. 천체를 클릭해 선택하세요.</p></section>',
+'<section class="panel"><div class="heading"><div><small>02 / SKY VIEW</small><h2>천체 선택</h2></div><span class="tag">실제 하늘 · 천체 클릭 선택</span></div><div class="sky-layout"><div class="sky"><canvas id="stellarium-canvas" aria-label="Stellarium 실제 하늘 화면"></canvas><div id="engine-status" class="engine-status">Stellarium 엔진 연결을 준비하고 있습니다…</div><span class="sky-label">STELLARIUM WEB ENGINE</span></div><div class="object"><p class="object-prompt">왼쪽 하늘 화면에서 별이나 행성을 클릭하세요.</p><h3 id="object-name"></h3><div id="object-meta" class="meta"></div><label>방위각 <output id="azimuth-value">180°</output><input id="azimuth" type="range" min="0" max="359" value="180"></label><label>고도각 <output id="altitude-value">45°</output><input id="altitude" type="range" min="-10" max="90" value="45"></label><label>확대 배율 <output id="zoom-value">3.0×</output><input id="zoom" type="range" min="1" max="8" value="3" step="0.5"></label><div id="visibility" class="visibility"></div></div></div></section>',
 '<section class="panel"><div class="heading"><div><small>03 / IMAGE FORMATION</small><h2>광학 영상 비교</h2></div><span class="muted">동일한 표시 크기</span></div><div class="images"><article><h3>보정 전</h3><canvas id="before" width="320" height="210"></canvas><p>난류 영향 PSF 근사</p></article><article class="selected"><h3>보정 후</h3><canvas id="after" width="320" height="210"></canvas><p>잔여 오차 모델</p></article><article><h3>이상적 이미지</h3><canvas id="ideal" width="320" height="210"></canvas><p>회절 한계 기준 개념도</p></article></div><div class="metrics"><div>Strehl 전 <b id="strehl-before">—</b></div><div>Strehl 후 <b id="strehl-after">—</b></div><div>난류 <b id="strength-label">보통</b></div></div></section>',
 '<section class="panel"><div class="heading"><div><small>04 / CONTROL SYSTEM</small><h2>센서 및 제어 행렬</h2></div></div><div class="matrices"><div><h3>센서 측정값</h3><pre id="sensor-matrix"></pre></div><div><h3>제어 행렬</h3><pre id="control-matrix"></pre></div><div><h3>거울 구동값</h3><pre id="mirror-matrix"></pre></div></div><p class="notice">행렬은 현재 원리 설명용 데모 값이며 실제 Shack–Hartmann 측정·보정 결과가 아닙니다.</p></section>',
 '<section class="panel"><div class="heading"><div><small>05 / 3D OPTICS</small><h2>파면과 변형 거울</h2></div><span class="muted">마우스로 회전 · 휠로 확대</span></div><div class="three-grid"><div><h3>대기 난류 파면</h3><div id="wavefront" class="three-view"></div></div><div><h3>변형 거울 표면</h3><div id="mirror" class="three-view"></div></div></div></section>',
@@ -28,9 +28,8 @@ const el = <T extends HTMLElement>(id: string): T => {
   if (!node) throw new Error('필수 요소 누락: ' + id);
   return node as T;
 };
-const select = el<HTMLSelectElement>('star-select');
-stars.forEach((s, i) => select.add(new Option(s.name, String(i))));
-let chosen = stars[0], strength = 2, correction = 75, ao = true, running = true;
+let chosen: Star = { name: '천체를 선택하세요', spectral: '—', color: '#dce8ff', magnitude: 0, ra: '—', dec: '—' };
+let strength = 2, correction = 75, ao = true, running = true;
 let selectedAltitude: number | null = null;
 let adapter: StellariumAdapter;
 const renderCanvas = (id: string, blur: number) => {
@@ -89,7 +88,6 @@ const renderObject = () => {
   el('visibility').classList.toggle('warning', below);
   renderImages();
 };
-select.addEventListener('change', () => { chosen = stars[Number(select.value)] ?? stars[0]; renderObject(); });
 (['azimuth', 'altitude', 'zoom'] as const).forEach(id => el<HTMLInputElement>(id).addEventListener('input', () => {
   const value = el<HTMLInputElement>(id).value;
   el(id + '-value').textContent = id === 'zoom' ? Number(value).toFixed(1) + '×' : value + '°';
