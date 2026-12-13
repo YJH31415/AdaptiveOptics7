@@ -25,7 +25,7 @@ type SweEngine = {
     dsos: { addDataSource: (args: {url: string}) => void };
     planets: { addDataSource: (args: {url: string; key: string}) => void };
     milkyway: { addDataSource: (args: {url: string}) => void };
-    landscapes: { addDataSource: (args: {url: string; key: string}) => void; visible: boolean };
+    landscapes: { addDataSource: (args: {url: string; key: string}) => void; visible: boolean; current_id: string };
     atmosphere: { visible: boolean };
     comets: { addDataSource: (args: {url: string; key: string}) => void };
     minor_planets: { addDataSource: (args: {url: string; key: string}) => void };
@@ -119,7 +119,7 @@ export class StellariumAdapter {
     core.planets.addDataSource({url:data+'surveys/sso/moon',key:'moon'});
     core.planets.addDataSource({url:data+'surveys/sso/sun',key:'sun'});
     core.planets.addDataSource({url:data+'surveys/sso/moon',key:'default'});
-    core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});
+    core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});\n    // Explicitly activate the selected landscape instead of relying on first-source defaults.\n    core.landscapes.current_id = 'guereins';
     core.minor_planets.addDataSource({url:data+'mpcorb.dat',key:'mpc_asteroids'});
     core.comets.addDataSource({url:data+'CometEls.txt',key:'mpc_comets'});
   }
