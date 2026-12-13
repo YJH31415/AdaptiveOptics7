@@ -61,10 +61,9 @@ export class StellariumAdapter {
   private lastSelection = '';
   private onSelection: (selection: StellariumSelection | null) => void;
   private onStatus: (message: string, ready: boolean) => void;
-  private canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, onSelection: (selection: StellariumSelection | null) => void, onStatus: (message: string, ready: boolean) => void) {
-    this.canvas = canvas; this.onSelection = onSelection; this.onStatus = onStatus;
+    this.onSelection = onSelection; this.onStatus = onStatus;
   }
 
   async start(): Promise<void> {
