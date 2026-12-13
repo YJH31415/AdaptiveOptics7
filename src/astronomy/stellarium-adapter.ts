@@ -85,16 +85,25 @@ export class StellariumAdapter {
         canvas: this.canvas,
         onReady: engine => {
           this.engine = engine;
-          this.configureDataSources(engine);
-          // The Web Engine keeps these visual layers hidden until explicitly enabled.
-          engine.core.landscapes.visible = true;
-          engine.core.atmosphere.visible = true;
-          engine.core.time_speed = 0;
-          engine.setFont?.('regular', 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxK.woff2', 1.38);
-          engine.change(() => this.readSelection());
-          this.readSelection();
-          this.pollId = window.setInterval(() => this.readSelection(), 350);
-          this.onStatus('Stellarium 엔진 연결됨 · 하늘을 클릭해 천체를 선택하세요.', true);
+          // Report readiness before registering optional catalogues. A single bad
+          // source must not leave the UI permanently stuck in the loading state.
+          this.onStatus('Stellarium 엔진 초기화됨 · 천체/풍경 데이터 연결 중…', false);
+          try {
+            this.configureDataSources(engine);
+            engine.core.landscapes.visible = true;
+            engine.core.landscapes.current_id = 'guereins';
+            engine.core.atmosphere.visible = true;
+            engine.core.time_speed = 0;
+            engine.setFont?.('regular', 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxK.woff2', 1.38);
+            engine.change(() => this.readSelection());
+            this.readSelection();
+            this.pollId = window.setInterval(() => this.readSelection(), 350);
+            this.onStatus('Stellarium 엔진 연결됨 · 하늘을 클릭해 천체를 선택하세요.', true);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.onStatus('Stellarium 데이터 연결 오류: ' + message, false);
+            console.error('[Stellarium] onReady configuration failed', error);
+          }
         },
         onError: error => this.onStatus('Stellarium 초기화 오류: ' + String(error), false)
       });
@@ -107,23 +116,36 @@ export class StellariumAdapter {
   }
 
   private configureDataSources(engine: SweEngine): void {
-    // Serve the pinned engine's bundled test-skydata from this same GitHub Pages origin.
-    // This avoids cross-origin failures and keeps stars, DSO, Milky Way and landscape assets available.
+    // URLs are relative to the GitHub Pages project root. The HiPS engine reads
+    // <source>/properties and <source>/Norder*/... directly; hips_service_url
+    // inside properties is intentionally ignored by this pinned engine version.
     const data = new URL(base + 'stellarium/skydata/', document.baseURI).href;
     const core = engine.core;
-    core.stars.addDataSource({url:data+'stars'});
-    core.skycultures.addDataSource({url:data+'skycultures/western',key:'western'});
-    core.skycultures.current_id = 'western';
-    core.dsos.addDataSource({url:data+'dso'});
-    core.milkyway.addDataSource({url:data+'surveys/milkyway'});
-    core.planets.addDataSource({url:data+'surveys/sso/moon',key:'moon'});
-    core.planets.addDataSource({url:data+'surveys/sso/sun',key:'sun'});
-    core.planets.addDataSource({url:data+'surveys/sso/moon',key:'default'});
-    core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});
-    // Explicitly activate the selected landscape instead of relying on first-source defaults.
-    core.landscapes.current_id = 'guereins';
-    core.minor_planets.addDataSource({url:data+'mpcorb.dat',key:'mpc_asteroids'});
-    core.comets.addDataSource({url:data+'CometEls.txt',key:'mpc_comets'});
+    const add = (label: string, action: () => void, required = false) => {
+      try { action(); }
+      catch (error) {
+        console.error('[Stellarium] data source failed:', label, error);
+        if (required) throw new Error(label + ': ' + (error instanceof Error ? error.message : String(error)));
+      }
+    };
+
+    add('별 카탈로그', () => core.stars.addDataSource({url:data+'stars'}), true);
+    add('별자리', () => {
+      core.skycultures.addDataSource({url:data+'skycultures/western',key:'western'});
+      core.skycultures.current_id = 'western';
+    });
+    add('심원천체', () => core.dsos.addDataSource({url:data+'dso'}));
+    add('은하수', () => core.milkyway.addDataSource({url:data+'surveys/milkyway'}));
+    add('달 텍스처', () => core.planets.addDataSource({url:data+'surveys/sso/moon',key:'moon'}));
+    add('태양 텍스처', () => core.planets.addDataSource({url:data+'surveys/sso/sun',key:'sun'}));
+    add('기본 행성 텍스처', () => core.planets.addDataSource({url:data+'surveys/sso/moon',key:'default'}));
+    add('지평선 풍경', () => {
+      core.landscapes.addDataSource({url:data+'landscapes/guereins',key:'guereins'});
+      core.landscapes.current_id = 'guereins';
+      core.landscapes.visible = true;
+    }, true);
+    add('소행성', () => core.minor_planets.addDataSource({url:data+'mpcorb.dat',key:'mpc_asteroids'}));
+    add('혜성', () => core.comets.addDataSource({url:data+'CometEls.txt',key:'mpc_comets'}));
   }
 
   setObserver(latitude: number, longitude: number, elevation: number, date: Date): void {
