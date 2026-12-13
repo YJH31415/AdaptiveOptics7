@@ -1,35 +1,61 @@
 name: Build and deploy to GitHub Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+
       - name: Install dependencies
         run: npm install
+
       - name: Dependency security audit
         run: npm audit --audit-level=high
+
       - name: Type check
         run: npm run typecheck
+
       - name: Build
         run: npm run build
+
+      - name: Verify production bundle
+        run: |
+          test -f dist/index.html
+          grep -q '/AdaptiveOptics7/assets/' dist/index.html
+          ! grep -q '/src/main.ts' dist/index.html
+          test -n "$(find dist/assets -maxdepth 1 -type f -print -quit)"
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
   deploy:
     environment:
       name: github-pages
