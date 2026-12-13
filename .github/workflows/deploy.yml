@@ -49,6 +49,8 @@ jobs:
           git clone https://github.com/Stellarium/stellarium-web-engine.git /tmp/stellarium-web-engine
           git -C /tmp/stellarium-web-engine checkout "$STELLARIUM_ENGINE_COMMIT"
           source "$EMSDK/emsdk_env.sh"
+          export EMSCRIPTEN_TOOL_PATH="$EMSDK/upstream/emscripten/tools/scons/site_scons/site_tools"
+          test -f "$EMSCRIPTEN_TOOL_PATH/emscripten.py"
           cd /tmp/stellarium-web-engine
           make js
           mkdir -p "$GITHUB_WORKSPACE/public/stellarium"
