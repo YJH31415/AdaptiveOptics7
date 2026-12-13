@@ -3,13 +3,6 @@ import * as THREE from 'three';
 import { StellariumAdapter, type StellariumSelection } from './astronomy/stellarium-adapter';
 
 type Star = { name: string; spectral: string; color: string; magnitude: number; ra: string; dec: string };
-const stars: Star[] = [
-  { name: '베가 (Vega)', spectral: 'A0V', color: '#dce8ff', magnitude: 0.03, ra: '18h 36m 56s', dec: '+38° 47′ 01″' },
-  { name: '시리우스 (Sirius)', spectral: 'A1V', color: '#dce8ff', magnitude: -1.46, ra: '06h 45m 09s', dec: '-16° 42′ 58″' },
-  { name: '베텔게우스 (Betelgeuse)', spectral: 'M1-M2 Ia-ab', color: '#ffad72', magnitude: 0.42, ra: '05h 55m 10s', dec: '+07° 24′ 25″' },
-  { name: '아크투루스 (Arcturus)', spectral: 'K1.5 III', color: '#ffc27e', magnitude: -0.05, ra: '14h 15m 40s', dec: '+19° 10′ 57″' },
-  { name: '리겔 (Rigel)', spectral: 'B8 Ia', color: '#b9d5ff', magnitude: 0.13, ra: '05h 14m 32s', dec: '-08° 12′ 06″' }
-];
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('앱 루트 요소를 찾을 수 없습니다.');
 root.innerHTML = [
