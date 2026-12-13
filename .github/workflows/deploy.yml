@@ -52,7 +52,7 @@ jobs:
           export EMSCRIPTEN_TOOL_PATH="$EMSDK/upstream/emscripten/tools/scons/site_scons/site_tools/emscripten"
           test -f "$EMSCRIPTEN_TOOL_PATH/emscripten.py"
           cd /tmp/stellarium-web-engine
-          make js
+          emscons scons -j8 mode=release werror=0
           mkdir -p "$GITHUB_WORKSPACE/public/stellarium"
           cp build/stellarium-web-engine.js build/stellarium-web-engine.wasm "$GITHUB_WORKSPACE/public/stellarium/"
           cp LICENSE-AGPL-3.0.txt "$GITHUB_WORKSPACE/public/stellarium/"
